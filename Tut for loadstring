@@ -1,0 +1,203 @@
+--[[ 
+    SOHAN HUB : PREMIER (Optimized Version)
+    Clean • Stable • Lightweight
+]]
+
+-- ==============================
+-- SERVICES & LIBRARY
+-- ==============================
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+-- ==============================
+-- UI WINDOW
+-- ==============================
+local Window = Rayfield:CreateWindow({
+    Name = "| SOHAN HUB : PREMIER |",
+    LoadingTitle = "AUTHENTICATING...",
+    LoadingSubtitle = "WELCOME, SOHAN",
+    ConfigurationSaving = { Enabled = false },
+    KeySystem = false
+})
+
+local MainTab = Window:CreateTab("-> MAIN", 4483362458)
+
+-- ==============================
+-- STATE & CONFIG
+-- ==============================
+local State = {
+    AutoSecret = false,
+    InstantInteract = false,
+    AutoCash = false,
+    WalkSpeed = 16,
+    SecretDelay = 0.3,
+    Tycoon = nil
+}
+
+local POSITIONS = {
+    LOAD = CFrame.new(2080.418, 18.825, -198.328),
+    HOME = CFrame.new(169.600, 18.825, -196.498)
+}
+
+local charFolder = workspace:WaitForChild("Essentials"):WaitForChild("Characters")
+local OriginalHoldTimes = {}
+
+-- ==============================
+-- CHARACTER HANDLER
+-- ==============================
+local Character, HRP, Humanoid
+
+local function BindCharacter(char)
+    Character = char
+    HRP = char:WaitForChild("HumanoidRootPart", 5)
+    Humanoid = char:WaitForChild("Humanoid", 5)
+end
+
+if LocalPlayer.Character then
+    BindCharacter(LocalPlayer.Character)
+end
+
+LocalPlayer.CharacterAdded:Connect(BindCharacter)
+
+-- ==============================
+-- TYCOON SCAN (CACHED)
+-- ==============================
+local function RefreshTycoon()
+    local tycoons = workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Tycoons")
+    State.Tycoon = nil
+
+    if not tycoons then return end
+
+    for _, t in ipairs(tycoons:GetChildren()) do
+        local owner = t:FindFirstChild("Data") and t.Data:FindFirstChild("Owner")
+        if owner and owner.Value == LocalPlayer.Name then
+            State.Tycoon = t
+            return t
+        end
+    end
+end
+
+-- ==============================
+-- SECRET HUNTER
+-- ==============================
+local function GetBestSecret()
+    local best, highest = nil, -1
+
+    for _, obj in ipairs(charFolder:GetChildren()) do
+        local rarity = 0
+        local isSecret = false
+
+        for k, v in pairs(obj:GetAttributes()) do
+            if tostring(k):lower():find("secret") or tostring(v):lower():find("secret") then
+                isSecret = true
+            end
+            if type(v) == "number" then
+                rarity = v
+            end
+        end
+
+        if isSecret and rarity > highest then
+            highest = rarity
+            best = obj
+        end
+    end
+
+    return best
+end
+
+task.spawn(function()
+    while task.wait() do
+        if State.AutoSecret and HRP then
+            HRP.CFrame = POSITIONS.LOAD
+            task.wait(State.SecretDelay)
+
+            local secret = GetBestSecret()
+            if secret then
+                HRP.CFrame = secret:GetPivot()
+                task.wait(0.15)
+
+                for _, p in ipairs(secret:GetDescendants()) do
+                    if p:IsA("ProximityPrompt") then
+                        fireproximityprompt(p)
+                    end
+                end
+            end
+
+            task.wait(0.15)
+            HRP.CFrame = POSITIONS.HOME
+            task.wait(State.SecretDelay)
+        end
+    end
+end)
+
+-- ==============================
+-- UI CONTROLS
+-- ==============================
+MainTab:CreateSection("[ SECRET HUNTER ]")
+
+MainTab:CreateSlider({
+    Name = "Teleport Delay",
+    Range = {0.1, 5},
+    Increment = 0.1,
+    CurrentValue = 0.3,
+    Callback = function(v)
+        State.SecretDelay = v
+    end
+})
+
+MainTab:CreateToggle({
+    Name = "Auto Load & Collect",
+    Callback = function(v)
+        State.AutoSecret = v
+    end
+})
+
+-- ==============================
+-- MOVEMENT
+-- ==============================
+MainTab:CreateSlider({
+    Name = "WalkSpeed",
+    Range = {16, 500},
+    Increment = 1,
+    CurrentValue = 16,
+    Callback = function(v)
+        State.WalkSpeed = v
+    end
+})
+
+RunService.Heartbeat:Connect(function()
+    if Humanoid and Humanoid.WalkSpeed ~= State.WalkSpeed then
+        Humanoid.WalkSpeed = State.WalkSpeed
+    end
+end)
+
+-- ==============================
+-- UTILITIES
+-- ==============================
+MainTab:CreateButton({
+    Name = "Refresh Tycoon",
+    Callback = function()
+        RefreshTycoon()
+        Rayfield:Notify({
+            Title = "STATUS",
+            Content = State.Tycoon and "TYCOON LINKED" or "NO TYCOON FOUND",
+            Duration = 3
+        })
+    end
+})
+
+MainTab:CreateButton({
+    Name = "Rejoin Server",
+    Callback = function()
+        TeleportService:TeleportToPlaceInstance(
+            game.PlaceId,
+            game.JobId,
+            LocalPlayer
+        )
+    end
+})
